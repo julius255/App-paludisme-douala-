@@ -234,6 +234,6 @@ with st.expander("📧 Contacter l'administrateur (moi)"):
                 # Solution de secours : lien mailto
                 import webbrowser
                 body = f"Nom: {nom}\nEmail: {email_exp}\nMessage: {message}"
-                mailto = f"mailto:ton_email@example.com?subject=Message depuis l'app Paludisme&body={body.replace(' ', '%20')}"
+                mailto = f"mailto:julesferrykennyie970@gmail.com?subject=Message depuis l'app Paludisme&body={body.replace(' ', '%20')}"
                 webbrowser.open(mailto)
                 st.info("📧 Votre client mail s'est ouvert. Veuillez envoyer manuellement.")
