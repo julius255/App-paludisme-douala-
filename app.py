@@ -89,19 +89,35 @@ P_moy = 316.0
 P_std = 217.3
 
 # -------------------- PARAMÈTRES AVANCÉS (modifiables par l'utilisateur) --------------------
+# Initialisation des valeurs par défaut dans session_state
+if "gamma_h" not in st.session_state:
+    st.session_state.gamma_h = gamma_h_ref
+if "mu_v" not in st.session_state:
+    st.session_state.mu_v = mu_v_ref
+if "beta1" not in st.session_state:
+    st.session_state.beta1 = beta1_ref
+if "beta2" not in st.session_state:
+    st.session_state.beta2 = beta2_ref
+
 with st.sidebar.expander("⚙️ Paramètres avancés (experts)"):
-    st.markdown("Ces valeurs modifient la dynamique du modèle. Les valeurs par défaut sont celles du mémoire.")
-    gamma_h = st.slider("Taux de guérison symptomatique (γh)", 0.05, 0.3, gamma_h_ref, 0.005, help="Valeur par défaut 0.143 (guérison en 7 jours)")
-    mu_v = st.slider("Taux de mortalité des moustiques (μv)", 0.02, 0.2, mu_v_ref, 0.005, help="Valeur par défaut 0.071 (durée de vie 14 jours)")
-    beta1 = st.slider("Taux transmission moustique→humain (β1)", 0.1, 0.5, beta1_ref, 0.01)
-    beta2 = st.slider("Taux transmission humain→moustique (β2)", 0.1, 0.5, beta2_ref, 0.01)
+    st.markdown("Ces valeurs modifient la dynamique du modèle.")
+    st.session_state.gamma_h = st.slider("Taux de guérison symptomatique (γh)", 0.05, 0.3, st.session_state.gamma_h, 0.005)
+    st.session_state.mu_v = st.slider("Taux de mortalité des moustiques (μv)", 0.02, 0.2, st.session_state.mu_v, 0.005)
+    st.session_state.beta1 = st.slider("Taux transmission moustique→humain (β1)", 0.1, 0.5, st.session_state.beta1, 0.01)
+    st.session_state.beta2 = st.slider("Taux transmission humain→moustique (β2)", 0.1, 0.5, st.session_state.beta2, 0.01)
+    
     if st.button("Réinitialiser aux valeurs du mémoire"):
-        gamma_h = gamma_h_ref
-        mu_v = mu_v_ref
-        beta1 = beta1_ref
-        beta2 = beta2_ref
+        st.session_state.gamma_h = gamma_h_ref
+        st.session_state.mu_v = mu_v_ref
+        st.session_state.beta1 = beta1_ref
+        st.session_state.beta2 = beta2_ref
         st.rerun()
 
+# Ensuite, dans les fonctions, utiliser ces valeurs :
+gamma_h = st.session_state.gamma_h
+mu_v = st.session_state.mu_v
+beta1 = st.session_state.beta1
+beta2 = st.session_state.beta2
 # -------------------- FONCTIONS --------------------
 def calcul_R0(T, P, gamma_h, mu_v, beta1, beta2):
     T_norm = (T - T_moy) / T_std
@@ -210,30 +226,37 @@ if st.button("🚀 Prédire l'évolution", type="primary"):
 
 # -------------------- FORMULAIRE DE CONTACT (Formspree) --------------------
 with st.expander("📧 Contacter l'administrateur (moi)"):
-    st.markdown("Envoyez-moi un message. Je vous répondrai dans les meilleurs délais.")
-    nom = st.text_input("Votre nom")
-    email_exp = st.text_input("Votre email (optionnel)")
-    message = st.text_area("Message")
+    st.markdown("Laissez-moi un message. Je le lirai lors de ma prochaine connexion.")
+    nom_contact = st.text_input("Votre nom")
+    email_contact = st.text_input("Votre email (optionnel)")
+    msg_contact = st.text_area("Message")
     if st.button("Envoyer le message"):
-        if not message.strip():
+        if not msg_contact.strip():
             st.error("Veuillez écrire un message.")
         else:
-            # Utilisation de Formspree (service gratuit). Remplace TON_ID par ton ID après inscription sur formspree.io
-            # Si tu n'as pas d'ID, utilise le mailto de secours.
+            # Stockage dans un fichier CSV
+            import pandas as pd
+            from datetime import datetime
+            new_msg = pd.DataFrame([{
+                "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "nom": nom_contact,
+                "email": email_contact,
+                "message": msg_contact
+            }])
             try:
-                response = requests.post(
-                    "https://formspree.io/f/TON_ID",   # <--- REMPLACE TON_ID PAR LE TIEN
-                    data={"name": nom, "email": email_exp, "message": message},
-                    timeout=5
-                )
-                if response.status_code == 200:
-                    st.success("✅ Message envoyé avec succès !")
-                else:
-                    st.warning("⚠️ Service temporairement indisponible. Utilisez plutôt l'email : ton_email@example.com")
+                old_df = pd.read_csv("messages.csv")
+                df_all = pd.concat([old_df, new_msg], ignore_index=True)
             except:
-                # Solution de secours : lien mailto
-                import webbrowser
-                body = f"Nom: {nom}\nEmail: {email_exp}\nMessage: {message}"
-                mailto = f"mailto:julesferrykennyie970@gmail.com?subject=Message depuis l'app Paludisme&body={body.replace(' ', '%20')}"
-                webbrowser.open(mailto)
-                st.info("📧 Votre client mail s'est ouvert. Veuillez envoyer manuellement.")
+                df_all = new_msg
+            df_all.to_csv("messages.csv", index=False)
+            st.success("✅ Message enregistré ! L'administrateur vous répondra.")
+
+# Ajoute ceci après la partie contact, ou dans la barre latérale
+if st.sidebar.checkbox("📬 Admin - Voir les messages (mot de passe)"):
+    pwd_admin = st.sidebar.text_input("Mot de passe admin", type="password")
+    if pwd_admin == "ton_mot_de_passe_admin":  # change le mot de passe
+        try:
+            df_msg = pd.read_csv("messages.csv")
+            st.dataframe(df_msg)
+        except:
+            st.info("Aucun message pour l'instant.")
